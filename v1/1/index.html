@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1/8192 チャレンジ・エボリューション</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(135deg, #141e30 0%, #243b55 100%);
+            color: #fff;
+            user-select: none;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 1.5rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            text-align: center;
+            max-width: 450px;
+            width: 95%;
+            color: #333;
+            position: relative;
+        }
+        
+        /* ヘッダー・ポイント */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .point-box {
+            background: #2c3e50;
+            color: #f1c40f;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.5);
+        }
+
+        /* 進行状況 */
+        .stats-area { margin-bottom: 10px; }
+        .streak-counter { font-size: 2rem; font-weight: bold; color: #d35400; }
+        
+        /* タイマーバー */
+        .timer-container {
+            width: 100%;
+            height: 10px;
+            background: #ddd;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            overflow: hidden;
+            position: relative;
+        }
+        .timer-bar {
+            height: 100%;
+            width: 100%;
+            background: #e74c3c;
+            transition: width 0.1s linear;
+        }
+
+        /* メイン画面 */
+        .main-display {
+            height: 140px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 15px;
+            background: #f4f6f7;
+            border-radius: 10px;
+            border: 2px solid #bdc3c7;
+            position: relative;
+        }
+        .icon { font-size: 3.5rem; margin-bottom: 5px; }
+        .status-msg { font-size: 1.1rem; font-weight: bold; padding: 0 10px; }
+        
+        /* 未来予知表示用 */
+        .cheat-hint {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: #8e44ad;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            display: none;
+        }
+
+        /* ゲームボタン */
+        .btn-group { display: flex; gap: 10px; justify-content: center; margin-bottom: 20px; }
+        .btn-game {
+            padding: 15px 0;
+            width: 48%;
+            font-size: 1.1rem;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            color: white;
+            transition: transform 0.1s;
+            position: relative;
+            overflow: hidden;
+        }
+        .btn-game:active { transform: scale(0.95); }
+        .btn-heads { background-color: #3498db; box-shadow: 0 4px 0 #2980b9; }
+        .btn-tails { background-color: #e74c3c; box-shadow: 0 4px 0 #c0392b; }
+
+        /* ショップエリア */
+        .shop-area {
+            background: #ecf0f1;
+            padding: 10px;
+            border-radius: 10px;
+            margin-top: 10px;
+        }
+        .shop-title { font-size: 0.9rem; margin-bottom: 5px; color: #7f8c8d; font-weight: bold; }
+        .shop-items { display: flex; gap: 5px; justify-content: center; }
+        .btn-shop {
+            flex: 1;
+            padding: 8px 2px;
+            font-size: 0.75rem;
+            border: 1px solid #bdc3c7;
+            border-radius: 5px;
+            background: white;
+            cursor: pointer;
+            color: #333;
+            transition: all 0.2s;
+        }
+        .btn-shop:disabled { opacity: 0.5; cursor: not-allowed; background: #eee; }
+        .btn-shop.active { background: #2ecc71; color: white; border-color: #27ae60; }
+        .cost { display: block; font-weight: bold; color: #e67e22; margin-top: 2px; }
+
+        /* リザルト画面 */
+        #result-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.98);
+            border-radius: 20px;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+        .btn-retry {
+            margin-top: 20px;
+            padding: 10px 30px;
+            background: #34495e;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+        
+        .revive-badge {
+            display: inline-block;
+            background: #27ae60;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            margin-left: 5px;
+            vertical-align: middle;
+            display: none; /* 初期非表示 */
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <div style="font-weight:bold; font-size:1.1rem;">1/8192 Challenge</div>
+        <div class="point-box">Pts: <span id="points">0</span></div>
+    </div>
+
+    <div class="stats-area">
+        <div>連勝数: <span class="streak-counter" id="current-streak">0</span> / 13 <span id="revive-badge" class="revive-badge">復活スキル発動中</span></div>
+    </div>
+
+    <div class="timer-container" id="timer-container">
+        <div class="timer-bar" id="timer-bar"></div>
+    </div>
+
+    <div class="main-display" id="display-area">
+        <div class="cheat-hint" id="cheat-hint">答え: <span id="cheat-val">?</span></div>
+        <div class="icon" id="icon">❓</div>
+        <div class="status-msg" id="message">STARTを押して開始</div>
+    </div>
+
+    <div class="btn-group" id="game-buttons" style="visibility: hidden;">
+        <button class="btn-game btn-heads" onclick="makeGuess('heads')">表 (Heads)</button>
+        <button class="btn-game btn-tails" onclick="makeGuess('tails')">裏 (Tails)</button>
+    </div>
+    <div id="start-btn-area">
+        <button class="btn-retry" style="background:#e67e22;" onclick="startGame()">START</button>
+    </div>
+
+    <div class="shop-area">
+        <div class="shop-title">ショップ (ポイント消費)</div>
+        <div class="shop-items">
+            <button class="btn-shop" id="btn-hint" onclick="buyHint()">
+                予知
+                <span class="cost">1 pt</span>
+            </button>
+            <button class="btn-shop" id="btn-skill" onclick="buySkill()">
+                復活スキル
+                <span class="cost">5 pt</span>
+            </button>
+            <button class="btn-shop" id="btn-item" onclick="buyItem()">
+                時の砂時計
+                <span class="cost">10 pt</span>
+            </button>
+        </div>
+        <div style="font-size:0.7rem; color:#999; margin-top:5px;">※10連勝で1pt獲得</div>
+    </div>
+
+    <div id="result-overlay">
+        <h2 id="result-title">GAME OVER</h2>
+        <p id="result-desc">記録: 5連勝</p>
+        <button class="btn-retry" onclick="startGame()">もう一度</button>
+    </div>
+</div>
+
+<script>
+    // ゲーム状態
+    let streak = 0;
+    let maxStreak = 0;
+    let nextIsHeads = false; // 次の答えを先に保持しておく（予知のため）
+    let isPlaying = false;
+    
+    // ポイントとアイテム（ローカルストレージから読み込み）
+    let points = parseInt(localStorage.getItem('coin_game_points')) || 0;
+    let hasRevive = false; // 5ptスキル
+    let hasTimeStop = false; // 10ptアイテム
+    
+    // タイマー関連
+    let timeLeft = 5.0;
+    let timerId = null;
+    const TIME_LIMIT = 5.0; // 1ターン5秒
+
+    // 初期表示更新
+    updatePointsUI();
+    checkShopButtons();
+
+    function startGame() {
+        streak = 0;
+        hasRevive = false; // ゲーム開始時にスキルはリセット（または持ち越し仕様にするならここを調整）
+        // ※今回は「5pt払ってその回だけ有効なスキル」とします
+        
+        document.getElementById('result-overlay').style.display = 'none';
+        document.getElementById('start-btn-area').style.display = 'none';
+        document.getElementById('game-buttons').style.visibility = 'visible';
+        document.getElementById('revive-badge').style.display = 'none';
+        
+        isPlaying = true;
+        updateStreakUI();
+        nextRound();
+    }
+
+    function nextRound() {
+        if (!isPlaying) return;
+
+        // 次の答えを決定
+        nextIsHeads = Math.random() < 0.5;
+        
+        // 画面リセット
+        document.getElementById('icon').textContent = '❓';
+        document.getElementById('message').textContent = '残り時間は5秒！';
+        document.getElementById('message').style.color = '#333';
+        document.getElementById('cheat-hint').style.display = 'none';
+        document.getElementById('display-area').style.background = '#f4f6f7';
+
+        // タイマー開始
+        resetTimer();
+        checkShopButtons();
+    }
+
+    function resetTimer() {
+        if (timerId) clearInterval(timerId);
+        if (hasTimeStop) {
+            document.getElementById('timer-bar').style.width = '100%';
+            document.getElementById('timer-bar').style.background = '#f1c40f'; // 金色
+            document.getElementById('message').textContent = '時間停止中...';
+            return; // タイマー動かさない
+        }
+
+        timeLeft = TIME_LIMIT;
+        updateTimerBar();
+        
+        timerId = setInterval(() => {
+            timeLeft -= 0.1; // 0.1秒刻み
+            updateTimerBar();
+
+            if (timeLeft <= 0) {
+                clearInterval(timerId);
+                timeUp();
+            }
+        }, 100);
+    }
+
+    function updateTimerBar() {
+        const percentage = (timeLeft / TIME_LIMIT) * 100;
+        const bar = document.getElementById('timer-bar');
+        bar.style.width = percentage + '%';
+        if (percentage < 30) {
+            bar.style.background = '#c0392b'; // 赤
+        } else {
+            bar.style.background = '#27ae60'; // 緑
+        }
+    }
+
+    function timeUp() {
+        if (!isPlaying) return;
+        
+        // 復活スキルチェック（時間切れでも発動するか？今回は発動すると優しいが、不正解扱いにする）
+        handleLoss("時間切れ...");
+    }
+
+    function makeGuess(choice) {
+        if (!isPlaying) return;
+        if (timerId) clearInterval(timerId);
+
+        const correct = nextIsHeads ? 'heads' : 'tails';
+        const resultText = nextIsHeads ? '表' : '裏';
+
+        if (choice === correct) {
+            // 正解
+            streak++;
+            document.getElementById('icon').textContent = '⭕';
+            
+            // 10連勝ボーナス
+            if (streak === 10) {
+                addPoints(1);
+                showToast("10連勝達成！ 1ptゲット！");
+            }
+            // クリア判定
+            if (streak >= 13) {
+                gameClear();
+                return;
+            }
+
+            // 次へ
+            setTimeout(nextRound, 800); // 少し待って次へ
+
+        } else {
+            // 不正解
+            handleLoss(`不正解... 答えは${resultText}`);
+        }
+        updateStreakUI();
+    }
+
+    function handleLoss(reason) {
+        // 復活スキル判定
+        if (hasRevive) {
+            hasRevive = false; // 消費
+            document.getElementById('revive-badge').style.display = 'none';
+            document.getElementById('icon').textContent = '🛡️';
+            document.getElementById('message').textContent = '復活スキル発動！命拾いしました。';
+            document.getElementById('display-area').style.background = '#d5f5e3';
+            showToast("復活スキルを使用しました");
+            
+            // そのまま次へ進む（連勝キープ）
+            setTimeout(nextRound, 1500);
+            return;
+        }
+
+        // ゲームオーバー
+        document.getElementById('icon').textContent = '💀';
+        document.getElementById('message').textContent = reason;
+        document.getElementById('message').style.color = '#c0392b';
+        isPlaying = false;
+        
+        setTimeout(() => {
+            showResult(false);
+        }, 1000);
+    }
+
+    function gameClear() {
+        isPlaying = false;
+        if (timerId) clearInterval(timerId);
+        showResult(true);
+    }
+
+    function showResult(isClear) {
+        const overlay = document.getElementById('result-overlay');
+        const title = document.getElementById('result-title');
+        const desc = document.getElementById('result-desc');
+
+        overlay.style.display = 'flex';
+        if (isClear) {
+            title.textContent = "CONGRATULATIONS!!";
+            title.style.color = "#f39c12";
+            desc.innerHTML = `伝説達成！1/8192の壁を超えました。<br>最終ポイント: ${points}pt`;
+            // クリアボーナス（任意）
+            addPoints(5); 
+        } else {
+            title.textContent = "GAME OVER";
+            title.style.color = "#333";
+            desc.textContent = `今回の記録: ${streak}連勝`;
+        }
+        
+        // アイテム効力リセット
+        hasTimeStop = false; 
+        document.getElementById('btn-item').classList.remove('active');
+    }
+
+    // --- ポイント・ショップ機能 ---
+
+    function addPoints(amount) {
+        points += amount;
+        localStorage.setItem('coin_game_points', points);
+        updatePointsUI();
+        checkShopButtons();
+    }
+
+    function updatePointsUI() {
+        document.getElementById('points').textContent = points;
+    }
+
+    function updateStreakUI() {
+        document.getElementById('current-streak').textContent = streak;
+    }
+
+    function checkShopButtons() {
+        document.getElementById('btn-hint').disabled = (points < 1 || !isPlaying);
+        document.getElementById('btn-skill').disabled = (points < 5 || !isPlaying || hasRevive);
+        // 特殊アイテムは永続ではなく1ゲーム使い切りと想定
+        document.getElementById('btn-item').disabled = (points < 10 || hasTimeStop);
+        
+        // 復活スキルのバッジ表示
+        if (hasRevive) {
+            document.getElementById('revive-badge').style.display = 'inline-block';
+        }
+    }
+
+    // ショップアクション
+    function buyHint() {
+        if (points < 1 || !isPlaying) return;
+        addPoints(-1);
+        
+        const answer = nextIsHeads ? '表 (Heads)' : '裏 (Tails)';
+        document.getElementById('cheat-val').textContent = answer;
+        document.getElementById('cheat-hint').style.display = 'block';
+        
+        showToast("未来予知を使用しました");
+    }
+
+    function buySkill() {
+        if (points < 5 || !isPlaying || hasRevive) return;
+        addPoints(-5);
+        hasRevive = true;
+        checkShopButtons();
+        showToast("復活スキル解放！");
+    }
+
+    function buyItem() {
+        if (points < 10 || hasTimeStop) return;
+        addPoints(-10);
+        hasTimeStop = true;
+        
+        // 即座にタイマー停止
+        if (timerId) clearInterval(timerId);
+        document.getElementById('timer-bar').style.width = '100%';
+        document.getElementById('timer-bar').style.background = '#f1c40f';
+        document.getElementById('message').textContent = '時の砂時計を使用！時間停止！';
+        document.getElementById('btn-item').classList.add('active'); // 使用中表示
+        
+        checkShopButtons();
+        showToast("時の砂時計を使用！");
+    }
+
+    // 簡易トースト通知
+    function showToast(msg) {
+        const div = document.createElement('div');
+        div.textContent = msg;
+        div.style.position = 'fixed';
+        div.style.bottom = '20px';
+        div.style.left = '50%';
+        div.style.transform = 'translateX(-50%)';
+        div.style.background = 'rgba(0,0,0,0.8)';
+        div.style.color = 'white';
+        div.style.padding = '10px 20px';
+        div.style.borderRadius = '30px';
+        div.style.zIndex = '100';
+        div.style.fontSize = '0.9rem';
+        document.body.appendChild(div);
+        setTimeout(() => div.remove(), 2000);
+    }
+
+</script>
+
+</body>
+</html>
