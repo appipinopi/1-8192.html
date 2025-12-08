@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1/8192 チャレンジ</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: #fff;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            text-align: center;
+            max-width: 420px;
+            width: 90%;
+            color: #333;
+        }
+        h1 { margin: 0 0 10px 0; font-size: 1.8rem; color: #d35400; }
+        .subtitle { font-size: 0.9rem; color: #666; margin-bottom: 20px; }
+        
+        .level-indicator {
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+        .probability {
+            font-size: 0.8rem;
+            color: #7f8c8d;
+            margin-bottom: 20px;
+        }
+
+        /* 進行状況バー */
+        .progress-container {
+            width: 100%;
+            background-color: #ddd;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            height: 20px;
+            overflow: hidden;
+        }
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background-color: #f39c12;
+            transition: width 0.3s;
+        }
+
+        .main-display {
+            height: 120px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+            background: #f4f6f7;
+            border-radius: 10px;
+            border: 2px solid #bdc3c7;
+        }
+        .icon { font-size: 3rem; margin-bottom: 5px; }
+        .status-msg { font-size: 1.2rem; font-weight: bold; }
+
+        /* ボタン */
+        .btn-group { display: flex; gap: 10px; justify-content: center; }
+        .btn {
+            padding: 15px 0;
+            width: 48%;
+            font-size: 1rem;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            color: white;
+            transition: transform 0.1s;
+        }
+        .btn:active { transform: scale(0.95); }
+        .btn-heads { background-color: #3498db; box-shadow: 0 4px 0 #2980b9; }
+        .btn-tails { background-color: #e74c3c; box-shadow: 0 4px 0 #c0392b; }
+
+        /* リセットエリア */
+        #result-area { display: none; margin-top: 20px; }
+        .btn-retry {
+            width: 100%;
+            background-color: #2ecc71;
+            padding: 15px;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-weight: bold;
+            font-size: 1.1rem;
+            cursor: pointer;
+        }
+        .btn-end {
+            width: 100%;
+            background-color: #95a5a6;
+            margin-top: 10px;
+            padding: 15px;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
+        .high-score {
+            margin-top: 20px;
+            font-size: 0.9rem;
+            color: #555;
+            border-top: 1px solid #ddd;
+            padding-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🏔️ 1/8192 への道</h1>
+    <div class="subtitle">13回連続で当てればクリア！</div>
+
+    <div class="level-indicator">現在の連勝: <span id="current-streak" style="color:#d35400; font-size:1.5em;">0</span> / 13</div>
+    <div class="probability">現在の到達確率: 1 / <span id="current-prob">1</span></div>
+
+    <div class="progress-container">
+        <div class="progress-bar" id="progress-bar"></div>
+    </div>
+
+    <div class="main-display" id="display-area">
+        <div class="icon" id="icon">❓</div>
+        <div class="status-msg" id="message">表か裏か選んでね</div>
+    </div>
+
+    <div class="btn-group" id="game-buttons">
+        <button class="btn btn-heads" onclick="playTurn('heads')">表 (Heads)</button>
+        <button class="btn btn-tails" onclick="playTurn('tails')">裏 (Tails)</button>
+    </div>
+
+    <div id="result-area">
+        <p id="final-msg" style="font-weight:bold; margin-bottom:15px;"></p>
+        <button class="btn-retry" onclick="resetGame()">最初から挑戦する</button>
+        <button class="btn-end" onclick="endGame()">諦めて終わる</button>
+    </div>
+
+    <div class="high-score">
+        最高記録: <span id="max-streak">0</span> 連勝
+    </div>
+</div>
+
+<script>
+    let streak = 0;
+    let maxStreak = 0;
+    const targetStreak = 13;
+    let isGameOver = false;
+
+    function playTurn(userChoice) {
+        if (isGameOver) return;
+
+        // 1/2 の判定
+        const isHeads = Math.random() < 0.5;
+        const result = isHeads ? 'heads' : 'tails';
+        const resultText = isHeads ? '表' : '裏';
+
+        const displayArea = document.getElementById('display-area');
+        const iconEl = document.getElementById('icon');
+        const msgEl = document.getElementById('message');
+
+        // 勝敗判定
+        if (userChoice === result) {
+            // 正解（連勝継続）
+            streak++;
+            updateStats();
+            
+            iconEl.textContent = '⭕';
+            msgEl.textContent = `正解！ (${resultText})`;
+            msgEl.style.color = '#27ae60';
+
+            // クリア判定 (13連勝)
+            if (streak === targetStreak) {
+                gameClear();
+            }
+        } else {
+            // 不正解（ゲームオーバー）
+            iconEl.textContent = '💀';
+            msgEl.textContent = `残念... ${resultText}でした`;
+            msgEl.style.color = '#c0392b';
+            gameOver();
+        }
+
+        // 最高記録更新
+        if (streak > maxStreak) {
+            maxStreak = streak;
+            document.getElementById('max-streak').textContent = maxStreak;
+        }
+    }
+
+    function updateStats() {
+        document.getElementById('current-streak').textContent = streak;
+        
+        // 確率表示 (2のn乗)
+        const currentProb = Math.pow(2, streak);
+        document.getElementById('current-prob').textContent = currentProb;
+
+        // プログレスバー更新
+        const progressPercent = (streak / targetStreak) * 100;
+        document.getElementById('progress-bar').style.width = progressPercent + '%';
+    }
+
+    function gameClear() {
+        isGameOver = true;
+        document.getElementById('game-buttons').style.display = 'none';
+        document.getElementById('result-area').style.display = 'block';
+        
+        const finalMsg = document.getElementById('final-msg');
+        finalMsg.innerHTML = `🎉 奇跡達成！ 🎉<br>1/8192を引き当てました！<br>あなたは強運の持ち主です。`;
+        finalMsg.style.color = '#d35400';
+        
+        document.getElementById('display-area').style.background = '#f1c40f'; // 金色
+    }
+
+    function gameOver() {
+        isGameOver = true;
+        document.getElementById('game-buttons').style.display = 'none';
+        document.getElementById('result-area').style.display = 'block';
+
+        const finalMsg = document.getElementById('final-msg');
+        finalMsg.textContent = `${streak}連勝でストップ。確率は残酷です...`;
+        finalMsg.style.color = '#333';
+    }
+
+    function resetGame() {
+        streak = 0;
+        isGameOver = false;
+        
+        updateStats();
+        
+        document.getElementById('icon').textContent = '❓';
+        document.getElementById('message').textContent = '表か裏か選んでね';
+        document.getElementById('message').style.color = '#333';
+        document.getElementById('display-area').style.background = '#f4f6f7';
+        
+        document.getElementById('game-buttons').style.display = 'flex';
+        document.getElementById('result-area').style.display = 'none';
+    }
+
+    function endGame() {
+        document.body.innerHTML = '<div style="color:white; text-align:center;"><h1>GAME OVER</h1><p>またいつか挑戦してください。</p></div>';
+    }
+</script>
+
+</body>
+</html>
+13.html
+9 KB
